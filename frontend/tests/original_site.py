@@ -240,6 +240,30 @@ with sync_playwright() as pw:
     public.locator('form[data-form=idea] input[type=checkbox]').check()
     public.locator('form[data-form=idea] button').click()
     expect(public.get_by_text("Предложение отправлено.",exact=False)).to_be_visible()
+    public.on("pageerror", lambda e: errors.append(str(e)))
+    public.goto(base)
+    public.get_by_role("button",name="Войти",exact=True).first.click()
+    public.locator("form[data-form=authenticate]").get_by_role("button",name="Зарегистрироваться").click()
+    signup = public.locator("form[data-form=authenticate]")
+    expect(public.get_by_role("heading",name="Регистрация",exact=True)).to_be_visible()
+    signup.get_by_label("Почта",exact=True).fill("new-guest@example.org")
+    signup.get_by_label("Пароль",exact=True).fill("Example12345")
+    signup.get_by_label("Повторите пароль",exact=True).fill("Example54321")
+    signup.get_by_label("Телефон",exact=True).fill("+7 900 222-33-44")
+    signup.get_by_label("Согласен на обработку",exact=False).check()
+    signup.get_by_role("button",name="Зарегистрироваться").click()
+    expect(public.get_by_text("Пароли не совпадают",exact=False)).to_be_visible()
+    def registered(**lookup):
+        # ORM нельзя звать из цикла событий Playwright — запрос в отдельном потоке.
+        found = []
+        worker = threading.Thread(target=lambda: found.append(User.objects.filter(**lookup).exists()))
+        worker.start(); worker.join()
+        return found[0]
+    assert not registered(email="new-guest@example.org")
+    signup.get_by_label("Повторите пароль",exact=True).fill("Example12345")
+    signup.get_by_role("button",name="Зарегистрироваться").click()
+    expect(public.get_by_role("heading",name="Регистрация",exact=True)).to_have_count(0)
+    assert registered(email="new-guest@example.org", phone="79002223344")
     assert not errors,errors
     browser.close()
 server.shutdown()

@@ -750,6 +750,7 @@ import { api as django, clearTokens, setTokens, hasToken } from '../src/api';
     modal(`<h2 class="t-block">${reg ? 'Регистрация' : 'Вход в клуб'}</h2><form class="form" data-form="authenticate">
       <label class="field">Почта<input type="email" name="email" required autocomplete="email"></label>
       <label class="field">Пароль<input type="password" name="password" required autocomplete="${reg ? 'new-password' : 'current-password'}"></label>
+      ${reg ? '<label class="field">Повторите пароль<input type="password" name="password2" required autocomplete="new-password"></label>' : ''}
       ${reg ? '<label class="field">Телефон<input name="phone" type="tel" required></label><label class="check"><input type="checkbox" name="consent" required>Согласен на обработку персональных данных</label>' : ''}
       <button class="btn primary">${reg ? 'Зарегистрироваться' : 'Войти'}</button>
       <button type="button" class="link" data-act="login" data-tab="${reg ? 'login' : 'reg'}">${reg ? 'Уже есть аккаунт' : 'Зарегистрироваться'}</button></form>`);
@@ -1692,8 +1693,14 @@ import { api as django, clearTokens, setTokens, hasToken } from '../src/api';
     const payment = await django.post('/me/payments/tbank/', { reference:form.dataset.reference,purpose:'card_' + form.dataset.tier,amount:S.cardQuote.due,quote:S.cardQuote });
     location.assign(payment.payment_url);
   };
-  F.authenticate = async d => {
-    const tokens = await django.post(d.phone ? '/auth/register/' : '/auth/login/', { ...d, consent: !!d.consent });
+  F.authenticate = async (d, form) => {
+    const { password2, ...creds } = d;
+    if (d.phone && d.password !== password2) {
+      const repeat = form.elements.password2;
+      repeat.focus(); repeat.select();
+      throw new Error('Пароли не совпадают — введите пароль ещё раз.');
+    }
+    const tokens = await django.post(d.phone ? '/auth/register/' : '/auth/login/', { ...creds, consent: !!creds.consent });
     setTokens(tokens.access, tokens.refresh); updateUser(null); closeModal();
     if (S.wantTier) {
       const tier = S.wantTier; S.wantTier = null; await draw(); await A.buy({dataset:{tier}});
