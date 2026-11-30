@@ -1,4 +1,4 @@
-"""Однократно создать администратора при сборке Vercel из переменных окружения."""
+"""Однократно создать администратора из переменных окружения."""
 import os
 
 from django.contrib.auth.password_validation import validate_password

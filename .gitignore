@@ -10,6 +10,7 @@ __pycache__/
 
 # Env
 .env
+.env*.local
 
 # Node
 node_modules/
@@ -25,7 +26,3 @@ dist/
 # Codespaces
 .logs/
 .vercel
-
-# Vercel
-.vercel
-.env*.local
