@@ -1,0 +1,12 @@
+[Unit]
+Description=Deploy the CI-verified Kokoklub revision
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/kokoklub
+StateDirectory=kokoklub-deploy
+ExecStart=/bin/bash /opt/kokoklub/deploy/auto-update.sh
+TimeoutStartSec=30min
+Environment=GIT_TERMINAL_PROMPT=0

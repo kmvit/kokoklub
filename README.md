@@ -93,6 +93,9 @@ cd frontend && npm install && npm run dev:portal
 ```
 
 Тесты: `DB_ENGINE=sqlite .venv/bin/python manage.py test` из `backend/`.
+В GitHub Actions workflow [CI](.github/workflows/ci.yml) запускается для PR в `main` и для
+каждого push в `main`. Проверки `Django / PostgreSQL` и `Frontend build` проверяют модели
+и миграции, запускают тесты на PostgreSQL 16 и собирают сайт через `npm ci && npm run build`.
 
 ## Показать сайт по ссылке (GitHub Codespaces)
 
@@ -128,15 +131,29 @@ cd frontend && npm install && npm run dev:portal
 `/opt/kokoklub`, Git-ветка `main`. Секреты находятся в `/opt/kokoklub/.env`, база — в
 Docker volume `kokoklub_pgdata`, загруженные фото — в `backend/media/`; в Git их нет.
 
-После отправки изменений в `main` обновление на VPS:
+### Автоматическое обновление
+
+Таймер VPS каждые три минуты после предыдущей проверки запрашивает результат CI
+для текущего коммита в `main`. После успешного workflow он обновляет сайт до этого SHA,
+проверяет главную страницу и API через локальный Nginx и записывает SHA в
+`/var/lib/kokoklub-deploy/deployed-sha`. При ошибке деплоя следующая проверка может
+повторить попытку. История запусков доступна в журнале systemd.
+
+Первое подключение таймера после добавления конфигурации в `main`:
 
 ```bash
 ssh -J vpn -p 49294 root@b5971f2535c5.vps.myjino.ru
 cd /opt/kokoklub
-bash deploy/update.sh
+git pull --ff-only origin main
+systemctl link "$PWD/deploy/kokoklub-deploy.service"
+systemctl enable --now "$PWD/deploy/kokoklub-deploy.timer"
+journalctl -u kokoklub-deploy.service -n 30 --no-pager
 ```
 
-Скрипт делает `git pull`, собирает frontend в Node-контейнере, обновляет Django и Nginx.
+После изменений в файлах юнитов выполните `systemctl daemon-reload`. Для ручного
+обновления из `main` выполните `bash deploy/update.sh` в том же каталоге. Ручной запуск
+применяет текущий SHA из `main` сразу. Для отката оформите revert через Git в `main`.
+
 Администратор создаётся отдельно. Его почту можно назначить существующей учётной записи
 через Django shell; пароль при этом остаётся прежним.
 
